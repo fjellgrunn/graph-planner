@@ -4,6 +4,7 @@ export type Limits = {
     depth?: number;
     rows?: number;
     calls?: number;
+    literals?: "graph" | "field";
 };
 export type Step = {
     path: string;

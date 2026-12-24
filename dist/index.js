@@ -29,13 +29,12 @@ function name(x) {
 function numeric(x, min, max) {
     return (typeof x === "number" && Number.isSafeInteger(x) && x >= min && x <= max);
 }
-function scalar(x) {
+function scalar(x, bounded) {
     return (x === null ||
         typeof x === "boolean" ||
         Number.isSafeInteger(x) ||
         (typeof x === "string" &&
-            x.length > 0 &&
-            Array.from(x).length <= 256 &&
+            (!bounded || (x.length > 0 && Array.from(x).length <= 256)) &&
             !/[\u0000\ud800-\udfff]/u.test(x)));
 }
 function optional(spec, label, fallback) {
@@ -45,8 +44,9 @@ function build(d, readers, query, limits) {
     check(obj(readers) && obj(readers.sources) && obj(readers.adapters), "CONFIG");
     const { sources, adapters } = readers;
     check(obj(limits) &&
-        Object.keys(limits).every((k) => ["depth", "rows", "calls"].includes(k)), "CONFIG");
-    const { rows = 500, calls = 32, depth = 5 } = limits;
+        Object.keys(limits).every((k) => ["depth", "rows", "calls", "literals"].includes(k)), "CONFIG");
+    const { rows = 500, calls = 32, depth = 5, literals = "field" } = limits;
+    check(literals === "field" || literals === "graph", "CONFIG");
     check(numeric(rows, 1, 10000) &&
         numeric(calls, 1, 10000) &&
         numeric(depth, 0, 10), "CONFIG");
@@ -90,7 +90,7 @@ function build(d, readers, query, limits) {
             numeric(offset, 0, 1000000) &&
             obj(where) &&
             obj(expand) &&
-            Object.entries(where).every(([k, v]) => filters.includes(k) && scalar(v)));
+            Object.entries(where).every(([k, v]) => filters.includes(k) && scalar(v, literals === "graph")));
         const batch = many && a.page === "each" ? 1 : a.batch;
         const step = {
             path,

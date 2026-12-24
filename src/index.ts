@@ -12,7 +12,12 @@ import {
   type Scalar,
 } from "@fjell/schema";
 type Obj = Record<string, unknown>;
-export type Limits = { depth?: number; rows?: number; calls?: number };
+export type Limits = {
+  depth?: number;
+  rows?: number;
+  calls?: number;
+  literals?: "graph" | "field";
+};
 export type Step = {
   path: string;
   kind: string;
@@ -79,14 +84,13 @@ function numeric(x: unknown, min: number, max: number): x is number {
     typeof x === "number" && Number.isSafeInteger(x) && x >= min && x <= max
   );
 }
-function scalar(x: unknown) {
+function scalar(x: unknown, bounded: boolean) {
   return (
     x === null ||
     typeof x === "boolean" ||
     Number.isSafeInteger(x) ||
     (typeof x === "string" &&
-      x.length > 0 &&
-      Array.from(x).length <= 256 &&
+      (!bounded || (x.length > 0 && Array.from(x).length <= 256)) &&
       !/[\u0000\ud800-\udfff]/u.test(x))
   );
 }
@@ -101,10 +105,13 @@ function build(d: Domain, readers: unknown, query: unknown, limits: Limits) {
   const { sources, adapters } = readers;
   check(
     obj(limits) &&
-      Object.keys(limits).every((k) => ["depth", "rows", "calls"].includes(k)),
+      Object.keys(limits).every((k) =>
+        ["depth", "rows", "calls", "literals"].includes(k),
+      ),
     "CONFIG",
   );
-  const { rows = 500, calls = 32, depth = 5 } = limits;
+  const { rows = 500, calls = 32, depth = 5, literals = "field" } = limits;
+  check(literals === "field" || literals === "graph", "CONFIG");
   check(
     numeric(rows, 1, 10000) &&
       numeric(calls, 1, 10000) &&
@@ -180,7 +187,7 @@ function build(d: Domain, readers: unknown, query: unknown, limits: Limits) {
         obj(where) &&
         obj(expand) &&
         Object.entries(where).every(
-          ([k, v]) => filters.includes(k) && scalar(v),
+          ([k, v]) => filters.includes(k) && scalar(v, literals === "graph"),
         ),
     );
     const batch = many && a.page === "each" ? 1 : a.batch;

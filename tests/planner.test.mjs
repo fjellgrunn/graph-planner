@@ -130,3 +130,25 @@ test("reject malformed inputs and incorrect routing definitions", () => {
   a.throws(() => explain(d, c, q), { code: "CONFIG" });
   a.throws(() => explain(d, config, q, { rows: 0 }), { code: "CONFIG" });
 });
+test("scalar filters are independent of the legacy graph literal boundary", async () => {
+  for (const value of ["", "a".repeat(257), "😀".repeat(256)]) {
+    const data = structuredClone(rows),
+      query = structuredClone(q);
+    data[2].category = value;
+    query.expand.statements.expand.entries.where = { category: value };
+    const result = await execute(
+      d,
+      config,
+      query,
+      memory(d, data, () => true),
+    );
+    const page = result.data.edges.statements.nodes[0].edges.entries;
+    a.deepEqual(
+      page.nodes.map((n) => n.key.pk),
+      [0],
+    );
+    const legacy = () => explain(d, config, query, { literals: "graph" });
+    if (Array.from(value).length === 256) a.doesNotThrow(legacy);
+    else a.throws(legacy, { code: "QUERY" });
+  }
+});
