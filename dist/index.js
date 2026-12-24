@@ -138,6 +138,20 @@ function build(d, readers, query, limits) {
 export function explain(d, readers, query, limits = {}) {
     return build(domain(d), readers, query, limits).plan;
 }
+// Compare complete validated JSON. Object member order is immaterial, but
+// the order of the location array is part of an Item's identity.
+function same(a, b) {
+    if (a === b)
+        return true;
+    if (Array.isArray(a))
+        return (Array.isArray(b) &&
+            a.length === b.length &&
+            a.every((v, i) => same(v, b[i])));
+    return (obj(a) &&
+        obj(b) &&
+        Object.keys(a).length === Object.keys(b).length &&
+        Object.keys(a).every((k) => Object.hasOwn(b, k) && same(a[k], b[k])));
+}
 function matches(row, page) {
     return Object.entries(page.where).every(([k, v]) => row[k] === v);
 }
@@ -190,6 +204,9 @@ export async function execute(def, readers, query, reader, limits = {}) {
                     (!many || matches(row, page)), "READER");
                 const bucket = identity(owner), found = result.get(bucket) ?? [];
                 check(found.length < (many ? page.limit : 1), "READER");
+                // Pages can overlap. Never assemble two revisions into one response.
+                check(!memo.has(id) || same(memo.get(id), row), "READER");
+                memo.set(id, row);
                 seen.add(id);
                 found.push(row);
                 result.set(bucket, found);

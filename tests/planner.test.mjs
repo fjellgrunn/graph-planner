@@ -152,3 +152,50 @@ test("scalar filters are independent of the legacy graph literal boundary", asyn
     else a.throws(legacy, { code: "QUERY" });
   }
 });
+
+test("one query cannot combine different versions of the same Item", async () => {
+  const c = load("ledger-readers");
+  c.sources.account.edges.recent = c.sources.account.edges.statements;
+  const edge = { select: ["status"], limit: 1 };
+  const query = {
+    root: q.root,
+    select: [],
+    expand: { recent: edge, statements: edge },
+  };
+  const base = memory(d, rows, () => true);
+  function via(change) {
+    return {
+      ...base,
+      read: async (req) => {
+        const result = await base.read(req);
+        if (req.step.path === "$.statements") {
+          result[0] = Object.fromEntries(Object.entries(result[0]).reverse());
+          if (change) result[0].status = "closed";
+        }
+        return result;
+      },
+    };
+  }
+  const ok = await execute(d, c, query, via(false));
+  a.deepEqual(ok.data.edges.recent, ok.data.edges.statements);
+  await a.rejects(execute(d, c, query, via(true)), (e) => e.code === "READER");
+});
+test("a key reached through a child page can be reused in a parent lookup", async () => {
+  const query = load("ledger-query");
+  query.expand.statements.expand.entries.expand = {
+    statement: { select: ["status"] },
+  };
+  const output = await execute(
+    d,
+    config,
+    query,
+    memory(d, rows, () => true),
+  );
+  a.equal(output.stats.calls, 3);
+  a.equal(output.stats.reused, 2);
+  a.equal(
+    output.data.edges.statements.nodes[0].edges.entries.nodes[1].edges.statement
+      .nodes[0].fields.status,
+    "open",
+  );
+});
