@@ -1,4 +1,10 @@
+[![Fjell Graph Planner · TypeScript. Plan reads across relationships.](https://raw.githubusercontent.com/fjellgrunn/.github/852d51c72c2be6148576036a765d66b113c54f45/art/graph-planner.jpg)](https://getfjell.com/graph-planner.html?language=typescript)
+
+[Field guide](https://getfjell.com/graph-planner.html?language=typescript) · [Diagram](https://getfjell.com/diagrams.html?language=typescript#flow-graph-planner) · [Connections](https://getfjell.com/architecture.html?language=typescript#part-graph-planner) · [Playbook](https://github.com/fjellgrunn/graph-planner/blob/508a9c2c0c6482b8ac7076a80fea5c33a18fe268/docs/playbooks.md) · [For agents](https://getfjell.com/agents.html)
+
 # Fjell Graph Planner · TypeScript
+
+> Estimate the work behind a graph query. Increase a nested limit until the plan exceeds the budget before any records are read.
 
 Budget a [Fjell Graph API](https://github.com/fjellgrunn/graph-api)
 selection before the first reader call. Split distinct keys into
